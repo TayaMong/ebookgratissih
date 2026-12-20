@@ -8,6 +8,143 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="jquery.js"></script>
   <script src="turn.js"></script>
+  <script>
+    (function () {
+      if (!window.jQuery || !jQuery.fn || !jQuery.fn.turn) return;
+
+      const origTurn = jQuery.fn.turn;
+      jQuery.fn.turn = function (...args) {
+        if (args.length === 0 || typeof args[0] === 'object') {
+          args[0] = Object.assign({ cornerSize: 9999 }, args[0] || {});
+        }
+        return origTurn.apply(this, args);
+      };
+      Object.assign(jQuery.fn.turn, origTurn);
+
+      let freeDragState = null;
+
+      function getPageObjForSide($book, isRightHalf) {
+        const view = $book.turn('view') || [];
+        const pageObjs = $book.data('pageObjs') || {};
+        const pageNum = isRightHalf ? (view[1] || view[0]) : (view[0] || view[1]);
+        return { pageNum, pageObj: pageObjs[pageNum] || null };
+      }
+
+      function startFreeCurl(e) {
+        const bookEl = e.target.closest('.turn-flipbook');
+        if (!bookEl) return;
+        if (e.target.closest('button, input, .nav-arrow, .flip-bottom-bar')) return;
+
+        const $book = jQuery(bookEl);
+        if (!$book.data('pages') || $book.turn('animating')) return;
+
+        const pt = e.touches ? e.touches[0] : e;
+        if (!pt) return;
+
+        const bookRect = bookEl.getBoundingClientRect();
+        const relX = pt.clientX - bookRect.left;
+        const relY = pt.clientY - bookRect.top;
+        const isRightHalf = relX >= bookRect.width / 2;
+        const isBottomHalf = relY >= bookRect.height / 2;
+
+        const total = $book.turn('pages');
+        const view = $book.turn('view') || [];
+        const canForward = isRightHalf && (view[view.length - 1] || 0) < total;
+        const canBackward = !isRightHalf && (view[0] || 0) > 1;
+        if (!canForward && !canBackward) return;
+
+        const { pageNum, pageObj } = getPageObjForSide($book, isRightHalf);
+        if (!pageObj || !pageObj.length || pageObj.hasClass('hard')) return;
+
+        const flipData = pageObj.data()?.f;
+        if (!flipData || flipData.disabled || pageObj.flip('isTurning')) return;
+
+        const pRect = pageObj[0].getBoundingClientRect();
+        const corner = isRightHalf
+          ? (isBottomHalf ? 'br' : 'tr')
+          : (isBottomHalf ? 'bl' : 'tl');
+
+        const localX = Math.max(1, Math.min(pRect.width - 1, pt.clientX - pRect.left));
+        const localY = Math.max(1, Math.min(pRect.height - 1, pt.clientY - pRect.top));
+
+        freeDragState = {
+          bookEl,
+          $book,
+          pageNum,
+          pageObj,
+          isRightHalf,
+          startX: pt.clientX,
+          startY: pt.clientY,
+          cornerObj: { x: localX, y: localY, corner },
+          moved: false,
+        };
+
+        // Aktifkan curl langsung tanpa harus mulai dari pojok
+        $book.data().mouseAction = true;
+        flipData.corner = Object.assign({}, freeDragState.cornerObj);
+        flipData.status = 'drag';
+        pageObj.trigger('pressed', [flipData.corner]);
+      }
+
+      function moveFreeCurl(e) {
+        if (!freeDragState) return;
+        const pt = e.touches ? e.touches[0] : e;
+        if (!pt) return;
+
+        const { pageObj, cornerObj, startX } = freeDragState;
+        const flipData = pageObj.data()?.f;
+        if (!flipData || !flipData.corner) return;
+
+        if (Math.abs(pt.clientX - startX) > 6) {
+          freeDragState.moved = true;
+        }
+
+        const pRect = pageObj[0].getBoundingClientRect();
+        cornerObj.x = Math.max(1, Math.min(pRect.width - 1, pt.clientX - pRect.left));
+        cornerObj.y = Math.max(1, Math.min(pRect.height - 1, pt.clientY - pRect.top));
+        flipData.corner.x = cornerObj.x;
+        flipData.corner.y = cornerObj.y;
+
+        pageObj.flip('_showFoldedPage', flipData.corner);
+      }
+
+      function endFreeCurl() {
+        if (!freeDragState) return;
+        const { $book, pageObj, isRightHalf, moved, cornerObj } = freeDragState;
+        freeDragState = null;
+
+        const bookData = $book.data();
+        if (bookData) bookData.mouseAction = false;
+
+        const flipData = pageObj.data()?.f;
+        if (!flipData) return;
+
+        const pW = pageObj.width() || 1;
+        const threshold = pW * 0.32;
+        const crossed = isRightHalf
+          ? (pW - cornerObj.x) > threshold
+          : cornerObj.x > threshold;
+
+        flipData.corner = null;
+        flipData.status = '';
+
+        if (moved && crossed) {
+          if (isRightHalf) $book.turn('next');
+          else $book.turn('previous');
+        } else {
+          pageObj.flip('hideFoldedPage', true);
+        }
+      }
+
+      document.addEventListener('mousedown', startFreeCurl, true);
+      document.addEventListener('mousemove', moveFreeCurl, true);
+      document.addEventListener('mouseup', endFreeCurl, true);
+
+      document.addEventListener('touchstart', startFreeCurl, { capture: true, passive: true });
+      document.addEventListener('touchmove', moveFreeCurl, { capture: true, passive: true });
+      document.addEventListener('touchend', endFreeCurl, true);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -104,7 +241,7 @@
       background: #fff;
     }
 
-    /* MODE 3: Buku Asli (turn.js) */
+    /* MODE 3: Buku Asli (turn.js + drag bebas) */
     .mode-book {
       width: 100%;
       height: 100%;
@@ -131,6 +268,10 @@
       justify-content: center;
       overflow: hidden;
       border: 1px solid rgba(0, 0, 0, 0.12);
+      cursor: grab;
+    }
+    .turn-flipbook .page:active {
+      cursor: grabbing;
     }
     .turn-flipbook .hard {
       background: #1e2433 !important;
@@ -274,7 +415,7 @@
     let pageObserver = null;
     let activeTurnEl = null;
 
-    const bitmapCache = new Map(); // pageNum -> HTMLCanvasElement
+    const bitmapCache = new Map();
 
     function formatJudul(filename) {
       return filename
@@ -652,6 +793,7 @@
         gradients: true,
         autoCenter: true,
         duration: 600,
+        cornerSize: Math.max(bookW, bookH),
         when: {
           turning: function (e, page) {
             currentPage = page;
