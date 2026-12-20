@@ -1,1004 +1,503 @@
 <!DOCTYPE html>
 <html lang="id" class="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>eBook Taya — Perpustakaan Pribadi</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>eBook Taya</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #181c28 0%, #0b0d13 55%, #07080c 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .book-card {
+      transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .book-card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+      border-color: rgba(129, 140, 248, 0.45);
+    }
 
-    <!-- Tailwind CSS via CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    /* Mode 1: Scroll Biasa */
+    #scrollView {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding: 24px 12px 60px;
+      overflow-y: auto;
+      height: calc(100vh - 68px);
+    }
+    #scrollView canvas {
+      max-width: 100%;
+      height: auto !important;
+      border-radius: 10px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+      background: #fff;
+    }
 
-    <!-- Google Fonts: Inter (UI) & Lora (Tipografi Sampul & Buku) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    /* Mode 2: Snap Slide */
+    #snapView {
+      height: calc(100vh - 68px);
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+    }
+    .snap-slide {
+      height: calc(100vh - 68px);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .snap-slide canvas {
+      max-height: 100%;
+      max-width: 100%;
+      width: auto !important;
+      height: auto !important;
+      border-radius: 12px;
+      box-shadow: 0 16px 45px rgba(0, 0, 0, 0.6);
+      background: #fff;
+    }
 
-    <!-- PDF.js via CDN -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script>
-        if (window.pdfjsLib) {
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        }
-    </script>
-
-    <style>
-        :root {
-            --bg-base: #070b14;
-            --bg-surface: rgba(15, 23, 42, 0.72);
-            --bg-glass: rgba(15, 23, 42, 0.68);
-            --border-glass: rgba(148, 163, 184, 0.14);
-            --accent: #38bdf8;
-        }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: var(--bg-base);
-            background-image:
-                radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12), transparent 35%),
-                radial-gradient(circle at 85% 80%, rgba(129, 140, 248, 0.12), transparent 38%);
-            color: #f1f5f9;
-            overflow-x: hidden;
-        }
-
-        .font-book {
-            font-family: 'Lora', Georgia, serif;
-        }
-
-        /* Efek Frosted Glass */
-        .glass {
-            background: var(--bg-glass);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border-color: var(--border-glass);
-        }
-
-        .glass-card {
-            background: rgba(30, 41, 59, 0.42);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
-        }
-
-        .glass-card:hover {
-            transform: translateY(-6px);
-            border-color: rgba(56, 189, 248, 0.45);
-            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.65), 0 0 24px -8px rgba(56, 189, 248, 0.25);
-        }
-
-        /* Scrollbar Halus */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.4);
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.32);
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(148, 163, 184, 0.55);
-        }
-
-        /* =========================
-           MODE 2: SNAP SLIDE
-        ========================= */
-        .snap-container {
-            scroll-snap-type: y mandatory;
-            scroll-behavior: smooth;
-        }
-        .snap-item {
-            scroll-snap-align: center;
-            scroll-snap-stop: always;
-        }
-
-        /* =========================
-           MODE 3: BUKU ASLI (3D)
-        ========================= */
-        .book-scene {
-            perspective: 2400px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            height: 100%;
-        }
-
-        .book-spread {
-            position: relative;
-            display: flex;
-            transform-style: preserve-3d;
-            box-shadow: 0 30px 65px -15px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            overflow: hidden;
-            background: #f8fafc;
-        }
-
-        .book-sheet {
-            position: relative;
-            height: 100%;
-            overflow: hidden;
-            background: #f8fafc;
-            color: #0f172a;
-        }
-
-        /* Bayangan Lipatan Tengah Buku */
-        .spine-left::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(to left, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.08) 6%, transparent 22%);
-            pointer-events: none;
-        }
-        .spine-right::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(to right, rgba(15, 23, 42, 0.24) 0%, rgba(15, 23, 42, 0.08) 6%, transparent 22%);
-            pointer-events: none;
-        }
-
-        /* Animasi Membalik Halaman 3D */
-        @keyframes flipNextSpread {
-            0%   { transform: rotateY(0deg); filter: brightness(1); }
-            50%  { transform: rotateY(-90deg) scale(0.985); filter: brightness(0.82); }
-            100% { transform: rotateY(-180deg); filter: brightness(0.95); }
-        }
-        @keyframes flipPrevSpread {
-            0%   { transform: rotateY(0deg); filter: brightness(1); }
-            50%  { transform: rotateY(90deg) scale(0.985); filter: brightness(0.82); }
-            100% { transform: rotateY(180deg); filter: brightness(0.95); }
-        }
-        @keyframes flipMobileNext {
-            0%   { transform: rotateY(0deg); opacity: 1; }
-            50%  { transform: rotateY(-35deg) scale(0.96); opacity: 0.7; }
-            100% { transform: rotateY(0deg); opacity: 1; }
-        }
-        @keyframes flipMobilePrev {
-            0%   { transform: rotateY(0deg); opacity: 1; }
-            50%  { transform: rotateY(35deg) scale(0.96); opacity: 0.7; }
-            100% { transform: rotateY(0deg); opacity: 1; }
-        }
-
-        .flip-overlay-next {
-            position: absolute;
-            top: 0;
-            right: 0;
-            width: 50%;
-            height: 100%;
-            transform-origin: left center;
-            background: linear-gradient(to right, #cbd5e1 0%, #f8fafc 18%, #ffffff 100%);
-            z-index: 30;
-            animation: flipNextSpread 0.55s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
-            box-shadow: -12px 0 30px rgba(0, 0, 0, 0.25);
-            pointer-events: none;
-        }
-        .flip-overlay-prev {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 50%;
-            height: 100%;
-            transform-origin: right center;
-            background: linear-gradient(to left, #cbd5e1 0%, #f8fafc 18%, #ffffff 100%);
-            z-index: 30;
-            animation: flipPrevSpread 0.55s cubic-bezier(0.645, 0.045, 0.355, 1) forwards;
-            box-shadow: 12px 0 30px rgba(0, 0, 0, 0.25);
-            pointer-events: none;
-        }
-        .flip-mobile-next {
-            animation: flipMobileNext 0.35s ease;
-        }
-        .flip-mobile-prev {
-            animation: flipMobilePrev 0.35s ease;
-        }
-
-        /* Sampul Buku di Rak */
-        .cover-spine {
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            width: 10px;
-            background: linear-gradient(to right, rgba(255,255,255,0.18), rgba(0,0,0,0.35));
-            pointer-events: none;
-        }
-    </style>
+    /* Mode 3: Buku Asli 3D */
+    #bookView {
+      height: calc(100vh - 68px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 16px;
+      perspective: 1800px;
+      overflow: hidden;
+    }
+    .book-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 96vw;
+      max-height: calc(100vh - 150px);
+      position: relative;
+      transform-style: preserve-3d;
+    }
+    .book-spread {
+      display: flex;
+      background: #11131a;
+      border-radius: 10px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      position: relative;
+    }
+    .book-page {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      position: relative;
+      overflow: hidden;
+    }
+    .book-page.left {
+      border-right: 1px solid rgba(0, 0, 0, 0.12);
+      box-shadow: inset -18px 0 28px -18px rgba(0, 0, 0, 0.35);
+    }
+    .book-page.right {
+      box-shadow: inset 18px 0 28px -18px rgba(0, 0, 0, 0.35);
+    }
+    .book-page canvas {
+      display: block;
+      max-height: calc(100vh - 156px);
+      max-width: 46vw;
+      width: auto !important;
+      height: auto !important;
+    }
+    .book-flip-next {
+      animation: flipNext 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+    .book-flip-prev {
+      animation: flipPrev 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+    @keyframes flipNext {
+      0% { transform: rotateY(14deg) scale(0.98); opacity: 0.7; }
+      100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+    }
+    @keyframes flipPrev {
+      0% { transform: rotateY(-14deg) scale(0.98); opacity: 0.7; }
+      100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+    }
+  </style>
 </head>
-<body class="min-h-screen w-full flex flex-col">
+<body>
 
-    <!-- ===================================================== -->
-    <!-- KONFIGURASI DAFTAR BUKU (MUDAH DIEDIT)               -->
-    <!-- ===================================================== -->
-    <script>
-        const FOLDER_BUKU = './book/';
-        const DAFTAR_BUKU = [
-            'buku1.pdf',
-            'contoh-catatan.pdf'
-        ];
-    </script>
+  <!-- HALAMAN RAK BUKU -->
+  <div id="libraryScreen" class="max-w-6xl mx-auto px-5 py-10">
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-10">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight text-white">eBook Taya</h1>
+        <p class="text-slate-400 text-sm mt-1">Koleksi pribadi • Otomatis terbaca dari folder <code class="text-indigo-300">/book</code></p>
+      </div>
+      <div class="glass rounded-full px-4 py-2 text-xs text-slate-300 flex items-center gap-2 self-start sm:self-auto">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="bookCount">Memuat koleksi...</span>
+      </div>
+    </header>
 
-    <!-- ===================================================== -->
-    <!-- 1. HALAMAN RAK BUKU (LIBRARY VIEW)                    -->
-    <!-- ===================================================== -->
-    <div id="libraryView" class="min-h-screen w-full flex flex-col">
-        <!-- Header Minimalis -->
-        <header class="glass sticky top-0 z-30 border-b">
-            <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
-                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">eBook Taya</h1>
-                        <p class="text-xs text-slate-400">Koleksi bacaan pribadi</p>
-                    </div>
-                </div>
+    <div id="bookGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
 
-                <!-- Pencarian Cepat -->
-                <div class="relative w-full sm:w-72">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
-                    </svg>
-                    <input
-                        id="searchInput"
-                        type="search"
-                        placeholder="Cari judul buku..."
-                        class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-900/70 border border-slate-700/70 text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-500 transition"
-                    >
-                </div>
-            </div>
-        </header>
+    <div id="emptyState" class="hidden glass rounded-2xl p-10 text-center mt-6">
+      <p class="text-lg font-medium text-slate-200">Belum ada file PDF di folder <code class="text-indigo-300">book/</code></p>
+      <p class="text-sm text-slate-400 mt-2">Upload file <code>.pdf</code> ke dalam folder <code>ebooktaya/book/</code> lalu redeploy ke Vercel.</p>
+    </div>
+  </div>
 
-        <!-- Konten Utama Rak Buku -->
-        <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
-            <!-- Status Sumber Daftar Buku -->
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-                <div>
-                    <h2 class="text-base sm:text-lg font-semibold text-white">Rak Buku</h2>
-                    <p id="librarySubtitle" class="text-xs text-slate-400 mt-0.5">Memuat daftar buku dari folder <code class="text-sky-400">./book/</code>...</p>
-                </div>
-                <button id="btnOpenDemoFromLibrary" class="px-4 py-2 rounded-xl text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-400/30 hover:bg-sky-500/25 transition flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                    Buka Buku Demo
-                </button>
-            </div>
+  <!-- HALAMAN READER -->
+  <div id="readerScreen" class="hidden fixed inset-0 z-50 bg-[#07080c] flex flex-col">
+    <!-- Toolbar -->
+    <div class="glass h-[68px] px-4 flex items-center justify-between gap-3 border-b border-white/10 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="backBtn" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition shrink-0">
+          ← Rak
+        </button>
+        <div class="min-w-0">
+          <h2 id="readerTitle" class="text-sm sm:text-base font-semibold text-white truncate">Judul Buku</h2>
+          <p id="pageIndicator" class="text-xs text-slate-400">Halaman 1 / 1</p>
+        </div>
+      </div>
 
-            <!-- Grid Kartu Buku -->
-            <div id="bookGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-6">
-                <!-- Kartu buku dirender di sini -->
-            </div>
-
-            <!-- Pesan jika pencarian kosong -->
-            <div id="noSearchResult" class="hidden text-center py-16">
-                <p class="text-slate-400 text-sm">Tidak ada buku yang cocok dengan pencarian Anda.</p>
-            </div>
-
-            <!-- Info Singkat -->
-            <div class="mt-12 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
-                <span>Judul buku diekstrak otomatis dari nama file di folder <code class="text-slate-400">./book/</code>.</span>
-                <span>3 Mode Baca: Scroll Biasa • Snap Slide • Buku Asli</span>
-            </div>
-        </main>
+      <!-- 3 Mode Scroll -->
+      <div class="flex items-center gap-1.5 bg-black/30 p-1 rounded-xl border border-white/10 shrink-0">
+        <button data-mode="scroll" class="mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition bg-indigo-500 text-white">
+          Scroll Biasa
+        </button>
+        <button data-mode="snap" class="mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-300 hover:text-white">
+          Snap Slide
+        </button>
+        <button data-mode="book" class="mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-300 hover:text-white">
+          Buku Asli
+        </button>
+      </div>
     </div>
 
-    <!-- ===================================================== -->
-    <!-- 2. HALAMAN PEMBACA (READER VIEW)                      -->
-    <!-- ===================================================== -->
-    <div id="readerView" class="hidden h-screen w-screen flex flex-col overflow-hidden">
-        <!-- Toolbar Atas (Frosted Glass) -->
-        <header class="glass border-b z-40 shrink-0 px-3 sm:px-5 py-2.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap lg:flex-nowrap">
-                <!-- Kiri: Kembali & Judul Buku -->
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <button id="btnBackLibrary" class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/80 text-xs font-medium text-slate-200 transition flex items-center gap-1.5 shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                        </svg>
-                        <span class="hidden sm:inline">Rak Buku</span>
-                    </button>
-                    <div class="min-w-0">
-                        <h2 id="readerTitle" class="text-sm sm:text-base font-semibold text-white truncate">Judul Buku</h2>
-                        <p id="readerSubtitle" class="text-[11px] text-slate-400 truncate hidden sm:block">./book/buku1.pdf</p>
-                    </div>
-                </div>
-
-                <!-- Tengah: Segmented Control 3 Mode Baca -->
-                <div class="order-3 lg:order-2 w-full lg:w-auto flex items-center justify-center bg-slate-900/80 border border-slate-700/70 p-1 rounded-xl gap-1">
-                    <button data-mode="scroll" class="mode-btn flex-1 lg:flex-none px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">
-                        Scroll Biasa
-                    </button>
-                    <button data-mode="snap" class="mode-btn flex-1 lg:flex-none px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">
-                        Snap Slide
-                    </button>
-                    <button data-mode="book" class="mode-btn flex-1 lg:flex-none px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap">
-                        Buku Asli
-                    </button>
-                </div>
-
-                <!-- Kanan: Halaman & Zoom -->
-                <div class="order-2 lg:order-3 flex items-center gap-2 shrink-0">
-                    <!-- Navigasi Halaman -->
-                    <div class="flex items-center gap-1 bg-slate-900/75 border border-slate-700/70 rounded-xl px-1.5 py-1">
-                        <button id="btnPrevPage" title="Sebelumnya" class="p-1 rounded-lg hover:bg-slate-700/80 text-slate-200 disabled:opacity-30 transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                            </svg>
-                        </button>
-                        <span id="pageIndicator" class="text-xs font-medium text-slate-200 px-1.5 whitespace-nowrap">Hal 1 / 1</span>
-                        <button id="btnNextPage" title="Berikutnya" class="p-1 rounded-lg hover:bg-slate-700/80 text-slate-200 disabled:opacity-30 transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                            </svg>
-                        </button>
-                    </div>
-
-                    <!-- Kontrol Zoom -->
-                    <div class="hidden sm:flex items-center gap-1 bg-slate-900/75 border border-slate-700/70 rounded-xl px-1.5 py-1">
-                        <button id="btnZoomOut" title="Perkecil" class="p-1 rounded-lg hover:bg-slate-700/80 text-slate-200 transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/>
-                            </svg>
-                        </button>
-                        <button id="btnZoomReset" title="Reset Zoom" class="text-[11px] font-medium text-slate-200 w-10 text-center hover:text-sky-400 transition">100%</button>
-                        <button id="btnZoomIn" title="Perbesar" class="p-1 rounded-lg hover:bg-slate-700/80 text-slate-200 transition">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </header>
-
-        <!-- Area Konten Membaca -->
-        <main class="relative flex-1 overflow-hidden w-full">
-            <!-- Wadah Mode 1 (Scroll Biasa) & Mode 2 (Snap Slide) -->
-            <div id="scrollView" class="h-full w-full overflow-y-auto px-3 sm:px-6 py-6 flex flex-col items-center gap-6">
-                <!-- Halaman dirender di sini -->
-            </div>
-
-            <!-- Wadah Mode 3 (Buku Asli 3D) -->
-            <div id="bookView" class="hidden h-full w-full relative flex items-center justify-center p-3 sm:p-6">
-                <!-- Tombol Kiri -->
-                <button id="btnBookPrev" title="Halaman Sebelumnya" class="absolute left-2 sm:left-5 z-40 p-2.5 sm:p-3 rounded-full glass border text-white shadow-xl hover:scale-105 active:scale-95 transition disabled:opacity-30">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
-                    </svg>
-                </button>
-
-                <!-- Area Buku 3D -->
-                <div class="book-scene">
-                    <div id="bookSpread" class="book-spread">
-                        <!-- Halaman kiri & kanan dirender di sini -->
-                    </div>
-                </div>
-
-                <!-- Tombol Kanan -->
-                <button id="btnBookNext" title="Halaman Berikutnya" class="absolute right-2 sm:right-5 z-40 p-2.5 sm:p-3 rounded-full glass border text-white shadow-xl hover:scale-105 active:scale-95 transition disabled:opacity-30">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </button>
-            </div>
-
-            <!-- Overlay Loading -->
-            <div id="loadingOverlay" class="hidden absolute inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-                <div class="glass border rounded-2xl px-6 py-5 flex flex-col items-center gap-3 shadow-2xl">
-                    <div class="w-8 h-8 border-3 border-sky-400 border-t-transparent rounded-full animate-spin" style="border-width: 3px;"></div>
-                    <p id="loadingText" class="text-sm font-medium text-slate-200">Membuka eBook...</p>
-                </div>
-            </div>
-
-            <!-- Overlay Error Ramah (Jika file PDF tidak ditemukan) -->
-            <div id="errorOverlay" class="hidden absolute inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-                <div class="glass border border-rose-500/30 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl">
-                    <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
-                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-lg font-bold text-white mb-2">File PDF Tidak Ditemukan</h3>
-                    <p id="errorDetail" class="text-sm text-slate-300 leading-relaxed mb-6">
-                        Pastikan file PDF sudah ditempatkan di dalam folder <code class="text-sky-400">./book/</code>.
-                    </p>
-                    <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
-                        <button id="btnErrorDemo" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition">
-                            Buka Buku Demo
-                        </button>
-                        <button id="btnErrorBack" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm border border-slate-700 transition">
-                            Kembali ke Rak
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </main>
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="hidden flex-1 flex items-center justify-center">
+      <div class="text-center">
+        <div class="w-10 h-10 border-4 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+        <p class="text-sm text-slate-300">Membuka halaman buku...</p>
+      </div>
     </div>
 
-    <!-- ===================================================== -->
-    <!-- LOGIKA APLIKASI                                       -->
-    <!-- ===================================================== -->
-    <script>
-        const COVER_GRADIENTS = [
-            'from-sky-500/90 via-blue-600/90 to-indigo-800',
-            'from-emerald-500/90 via-teal-600/90 to-cyan-900',
-            'from-violet-500/90 via-purple-600/90 to-slate-900',
-            'from-amber-500/90 via-orange-600/90 to-rose-900',
-            'from-rose-500/90 via-pink-600/90 to-indigo-900',
-            'from-cyan-500/90 via-sky-600/90 to-slate-900'
-        ];
+    <!-- Mode Containers -->
+    <div id="scrollView" class="hidden"></div>
+    <div id="snapView" class="hidden"></div>
+    <div id="bookView" class="hidden">
+      <div class="book-stage">
+        <div id="bookSpread" class="book-spread">
+          <div id="leftPage" class="book-page left hidden"></div>
+          <div id="rightPage" class="book-page right"></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="prevSpreadBtn" class="glass px-4 py-2 rounded-xl text-sm font-medium hover:bg-white/10 transition disabled:opacity-30">
+          ← Sebelumnya
+        </button>
+        <span id="bookPageText" class="text-xs text-slate-400 min-w-[90px] text-center">1 / 1</span>
+        <button id="nextSpreadBtn" class="glass px-4 py-2 rounded-xl text-sm font-medium hover:bg-white/10 transition disabled:opacity-30">
+          Selanjutnya →
+        </button>
+      </div>
+    </div>
+  </div>
 
-        const state = {
-            books: [],
-            mode: 'scroll', // 'scroll' | 'snap' | 'book'
-            zoom: 1.0,
-            currentPage: 1,
-            totalPages: 0,
-            docType: null, // 'pdf' | 'demo'
-            pdfDoc: null,
-            demoPages: [],
-            currentBookTitle: '',
-            isFlipping: false,
-            observer: null
-        };
+  <script>
+    // Konfigurasi folder & fallback manual jika dibuka di luar Vercel
+    const FOLDER_BUKU = './book';
+    const DAFTAR_BUKU = [
+      // Contoh: 'buku1.pdf'
+    ];
 
-        const el = {
-            libraryView: document.getElementById('libraryView'),
-            readerView: document.getElementById('readerView'),
-            bookGrid: document.getElementById('bookGrid'),
-            librarySubtitle: document.getElementById('librarySubtitle'),
-            searchInput: document.getElementById('searchInput'),
-            noSearchResult: document.getElementById('noSearchResult'),
-            readerTitle: document.getElementById('readerTitle'),
-            readerSubtitle: document.getElementById('readerSubtitle'),
-            scrollView: document.getElementById('scrollView'),
-            bookView: document.getElementById('bookView'),
-            bookSpread: document.getElementById('bookSpread'),
-            pageIndicator: document.getElementById('pageIndicator'),
-            btnPrevPage: document.getElementById('btnPrevPage'),
-            btnNextPage: document.getElementById('btnNextPage'),
-            btnBookPrev: document.getElementById('btnBookPrev'),
-            btnBookNext: document.getElementById('btnBookNext'),
-            btnZoomReset: document.getElementById('btnZoomReset'),
-            loadingOverlay: document.getElementById('loadingOverlay'),
-            loadingText: document.getElementById('loadingText'),
-            errorOverlay: document.getElementById('errorOverlay'),
-            errorDetail: document.getElementById('errorDetail')
-        };
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-        // Ekstraksi judul rapi dari nama file
-        // contoh: "buku1.pdf" -> "Buku 1", "contoh-catatan_2.pdf" -> "Contoh Catatan 2"
-        function formatBookTitle(filename) {
-            let name = decodeURIComponent(filename).replace(/\.pdf$/i, '');
-            name = name.replace(/[-_]+/g, ' ');
-            // Pisahkan huruf dan angka: "buku1" -> "buku 1"
-            name = name.replace(/([a-zA-Z])(\d)/g, '$1 $2').replace(/(\d)([a-zA-Z])/g, '$1 $2');
-            name = name.replace(/\s+/g, ' ').trim();
-            // Title Case
-            return name
-                .split(' ')
-                .map(w => w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '')
-                .join(' ') || 'Buku Tanpa Judul';
+    const GRADIENTS = [
+      'from-indigo-500/80 via-purple-600/70 to-slate-900',
+      'from-cyan-500/80 via-blue-600/70 to-slate-900',
+      'from-emerald-500/80 via-teal-600/70 to-slate-900',
+      'from-rose-500/80 via-pink-600/70 to-slate-900',
+      'from-amber-500/80 via-orange-600/70 to-slate-900',
+    ];
+
+    let currentPdf = null;
+    let totalPages = 0;
+    let currentMode = 'scroll';
+    let currentSpreadPage = 1; // halaman kiri/utama di mode buku
+    let snapObserver = null;
+
+    // Ubah nama file menjadi judul rapi
+    function formatJudul(filename) {
+      return filename
+        .replace(/\.pdf$/i, '')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+
+    // Ambil daftar buku otomatis dari /api/books (Vercel)
+    async function muatDaftarBuku() {
+      try {
+        const res = await fetch('/api/books');
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.books)) return data.books;
         }
+      } catch (e) {
+        // Fallback ke DAFTAR_BUKU jika offline/non-Vercel
+      }
+      return DAFTAR_BUKU;
+    }
 
-        // Deteksi otomatis isi folder ./book/ (jika server mendukung directory listing)
-        async function discoverBooks() {
-            const normalizedFolder = FOLDER_BUKU.endsWith('/') ? FOLDER_BUKU : FOLDER_BUKU + '/';
-            let detectedFiles = [];
+    async function renderRakBuku() {
+      const files = await muatDaftarBuku();
+      const grid = document.getElementById('bookGrid');
+      const countEl = document.getElementById('bookCount');
+      const emptyEl = document.getElementById('emptyState');
 
-            try {
-                const res = await fetch(normalizedFolder, { cache: 'no-store' });
-                if (res.ok) {
-                    const html = await res.text();
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(html, 'text/html');
-                    const links = Array.from(doc.querySelectorAll('a[href]'));
-                    detectedFiles = links
-                        .map(a => a.getAttribute('href') || '')
-                        .filter(href => /\.pdf(\?.*)?$/i.test(href))
-                        .map(href => href.split('?')[0].split('/').pop())
-                        .filter(Boolean);
-                    detectedFiles = [...new Set(detectedFiles)];
-                }
-            } catch (_) {
-                // Abaikan error (misal di hosting statis seperti Vercel/GitHub Pages)
+      grid.innerHTML = '';
+      countEl.textContent = `${files.length} Buku`;
+
+      if (files.length === 0) {
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      files.forEach((file, idx) => {
+        const title = formatJudul(file);
+        const grad = GRADIENTS[idx % GRADIENTS.length];
+        const card = document.createElement('button');
+        card.className = 'book-card glass rounded-2xl overflow-hidden text-left flex flex-col cursor-pointer';
+        card.innerHTML = `
+          <div class="h-44 w-full bg-gradient-to-br ${grad} p-5 flex flex-col justify-between">
+            <span class="text-[11px] uppercase tracking-widest text-white/75 font-semibold">PDF eBook</span>
+            <h3 class="text-lg font-bold text-white leading-snug line-clamp-3">${title}</h3>
+          </div>
+          <div class="p-4 flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-400 truncate">${file}</span>
+            <span class="text-xs font-medium text-indigo-300 shrink-0">Baca →</span>
+          </div>
+        `;
+        card.addEventListener('click', () => bukaBuku(`${FOLDER_BUKU}/${encodeURIComponent(file)}`, title));
+        grid.appendChild(card);
+      });
+    }
+
+    async function bukaBuku(url, title) {
+      document.getElementById('libraryScreen').classList.add('hidden');
+      document.getElementById('readerScreen').classList.remove('hidden');
+      document.getElementById('readerTitle').textContent = title;
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+      hideAllViews();
+
+      try {
+        currentPdf = await pdfjsLib.getDocument(url).promise;
+        totalPages = currentPdf.numPages;
+        currentSpreadPage = 1;
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        await setMode(currentMode);
+      } catch (err) {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        alert('Gagal membuka PDF. Pastikan file ada di folder book/ dan dapat diakses.');
+        kembaliKeRak();
+      }
+    }
+
+    function kembaliKeRak() {
+      document.getElementById('readerScreen').classList.add('hidden');
+      document.getElementById('libraryScreen').classList.remove('hidden');
+      if (snapObserver) {
+        snapObserver.disconnect();
+        snapObserver = null;
+      }
+      currentPdf = null;
+    }
+
+    function hideAllViews() {
+      document.getElementById('scrollView').classList.add('hidden');
+      document.getElementById('snapView').classList.add('hidden');
+      document.getElementById('bookView').classList.add('hidden');
+    }
+
+    async function renderPageToCanvas(pageNum, scale = 1.4) {
+      const page = await currentPdf.getPage(pageNum);
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return canvas;
+    }
+
+    async function renderScrollMode() {
+      const container = document.getElementById('scrollView');
+      container.innerHTML = '';
+      container.classList.remove('hidden');
+      document.getElementById('pageIndicator').textContent = `Total ${totalPages} halaman`;
+
+      for (let i = 1; i <= totalPages; i++) {
+        const canvas = await renderPageToCanvas(i, 1.35);
+        container.appendChild(canvas);
+      }
+    }
+
+    async function renderSnapMode() {
+      const container = document.getElementById('snapView');
+      container.innerHTML = '';
+      container.classList.remove('hidden');
+      document.getElementById('pageIndicator').textContent = `Halaman 1 / ${totalPages}`;
+
+      if (snapObserver) snapObserver.disconnect();
+      snapObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const p = entry.target.dataset.page;
+              document.getElementById('pageIndicator').textContent = `Halaman ${p} / ${totalPages}`;
             }
+          });
+        },
+        { root: container, threshold: 0.6 }
+      );
 
-            if (detectedFiles.length > 0) {
-                el.librarySubtitle.innerHTML = `${detectedFiles.length} buku terdeteksi otomatis dari <code class="text-sky-400">${normalizedFolder}</code>`;
-                return detectedFiles;
-            }
+      for (let i = 1; i <= totalPages; i++) {
+        const slide = document.createElement('div');
+        slide.className = 'snap-slide';
+        slide.dataset.page = i;
+        const canvas = await renderPageToCanvas(i, 1.5);
+        slide.appendChild(canvas);
+        container.appendChild(slide);
+        snapObserver.observe(slide);
+      }
+    }
 
-            el.librarySubtitle.innerHTML = `${DAFTAR_BUKU.length} buku dari konfigurasi <code class="text-sky-400">DAFTAR_BUKU</code>`;
-            return DAFTAR_BUKU;
+    async function renderBookSpread(direction = '') {
+      const leftEl = document.getElementById('leftPage');
+      const rightEl = document.getElementById('rightPage');
+      const spreadEl = document.getElementById('bookSpread');
+      const isSingleMobile = window.innerWidth < 768;
+
+      leftEl.innerHTML = '';
+      rightEl.innerHTML = '';
+
+      spreadEl.classList.remove('book-flip-next', 'book-flip-prev');
+      if (direction === 'next') {
+        void spreadEl.offsetWidth;
+        spreadEl.classList.add('book-flip-next');
+      } else if (direction === 'prev') {
+        void spreadEl.offsetWidth;
+        spreadEl.classList.add('book-flip-prev');
+      }
+
+      if (isSingleMobile || currentSpreadPage === 1) {
+        leftEl.classList.add('hidden');
+        const c = await renderPageToCanvas(currentSpreadPage, 1.4);
+        rightEl.appendChild(c);
+        const text = `Hal ${currentSpreadPage} / ${totalPages}`;
+        document.getElementById('pageIndicator').textContent = text;
+        document.getElementById('bookPageText').textContent = text;
+      } else {
+        leftEl.classList.remove('hidden');
+        const cLeft = await renderPageToCanvas(currentSpreadPage, 1.3);
+        leftEl.appendChild(cLeft);
+
+        if (currentSpreadPage + 1 <= totalPages) {
+          const cRight = await renderPageToCanvas(currentSpreadPage + 1, 1.3);
+          rightEl.appendChild(cRight);
+          const text = `Hal ${currentSpreadPage}-${currentSpreadPage + 1} / ${totalPages}`;
+          document.getElementById('pageIndicator').textContent = text;
+          document.getElementById('bookPageText').textContent = text;
+        } else {
+          const text = `Hal ${currentSpreadPage} / ${totalPages}`;
+          document.getElementById('pageIndicator').textContent = text;
+          document.getElementById('bookPageText').textContent = text;
         }
+      }
 
-        // Render Grid Rak Buku
-        function renderLibrary(filter = '') {
-            const q = filter.trim().toLowerCase();
-            const filtered = state.books.filter(b =>
-                b.title.toLowerCase().includes(q) || b.filename.toLowerCase().includes(q)
-            );
+      document.getElementById('prevSpreadBtn').disabled = currentSpreadPage <= 1;
+      const step = isSingleMobile || currentSpreadPage === 1 ? 1 : 2;
+      document.getElementById('nextSpreadBtn').disabled = currentSpreadPage + step > totalPages;
+    }
 
-            el.bookGrid.innerHTML = '';
-            el.noSearchResult.classList.toggle('hidden', filtered.length > 0);
+    async function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const active = btn.dataset.mode === mode;
+        btn.className = active
+          ? 'mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition bg-indigo-500 text-white'
+          : 'mode-btn px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-slate-300 hover:text-white';
+      });
 
-            filtered.forEach((book, idx) => {
-                const gradient = COVER_GRADIENTS[book.colorIndex % COVER_GRADIENTS.length];
-                const card = document.createElement('button');
-                card.type = 'button';
-                card.className = 'glass-card rounded-2xl p-3 text-left flex flex-col gap-3 group focus:outline-none focus:ring-2 focus:ring-sky-400';
-                card.innerHTML = `
-                    <div class="relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-gradient-to-br ${gradient} p-4 flex flex-col justify-between shadow-lg">
-                        <div class="cover-spine"></div>
-                        <div class="flex items-center justify-between text-[10px] uppercase tracking-widest text-white/75 font-medium pl-1.5">
-                            <span>PDF</span>
-                            <span>#${idx + 1}</span>
-                        </div>
-                        <div class="pl-1.5">
-                            <h3 class="font-book text-white text-base sm:text-lg font-bold leading-snug line-clamp-3 drop-shadow">
-                                ${book.title}
-                            </h3>
-                            <div class="w-8 h-0.5 bg-white/60 rounded-full mt-3"></div>
-                        </div>
-                    </div>
-                    <div class="px-1">
-                        <div class="text-sm font-semibold text-slate-100 truncate group-hover:text-sky-300 transition">${book.title}</div>
-                        <div class="text-[11px] text-slate-400 truncate mt-0.5">${book.filename}</div>
-                    </div>
-                `;
-                card.addEventListener('click', () => openPdfBook(book));
-                el.bookGrid.appendChild(card);
-            });
-        }
+      if (!currentPdf) return;
+      hideAllViews();
 
-        function setLoading(show, text = 'Membuka eBook...') {
-            el.loadingText.textContent = text;
-            el.loadingOverlay.classList.toggle('hidden', !show);
-        }
+      if (mode === 'scroll') {
+        await renderScrollMode();
+      } else if (mode === 'snap') {
+        await renderSnapMode();
+      } else {
+        document.getElementById('bookView').classList.remove('hidden');
+        await renderBookSpread();
+      }
+    }
 
-        function showLibrary() {
-            if (state.observer) {
-                state.observer.disconnect();
-                state.observer = null;
-            }
-            el.errorOverlay.classList.add('hidden');
-            el.readerView.classList.add('hidden');
-            el.libraryView.classList.remove('hidden');
-            document.title = 'eBook Taya — Perpustakaan Pribadi';
-        }
+    // Event listeners
+    document.getElementById('backBtn').addEventListener('click', kembaliKeRak);
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setMode(btn.dataset.mode));
+    });
 
-        function showReader() {
-            el.errorOverlay.classList.add('hidden');
-            el.libraryView.classList.add('hidden');
-            el.readerView.classList.remove('hidden');
-            updateModeButtons();
-            updatePaginationUI();
-        }
+    document.getElementById('prevSpreadBtn').addEventListener('click', () => {
+      if (!currentPdf || currentSpreadPage <= 1) return;
+      const isSingleMobile = window.innerWidth < 768;
+      currentSpreadPage = isSingleMobile ? Math.max(1, currentSpreadPage - 1) : Math.max(1, currentSpreadPage === 2 ? 1 : currentSpreadPage - 2);
+      renderBookSpread('prev');
+    });
 
-        function updateModeButtons() {
-            document.querySelectorAll('.mode-btn').forEach(btn => {
-                const active = btn.dataset.mode === state.mode;
-                if (active) {
-                    btn.className = 'mode-btn flex-1 lg:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap bg-sky-500 text-slate-950 shadow';
-                } else {
-                    btn.className = 'mode-btn flex-1 lg:flex-none px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-800/80';
-                }
-            });
-        }
+    document.getElementById('nextSpreadBtn').addEventListener('click', () => {
+      if (!currentPdf) return;
+      const isSingleMobile = window.innerWidth < 768;
+      const step = isSingleMobile || currentSpreadPage === 1 ? 1 : 2;
+      if (currentSpreadPage + step <= totalPages) {
+        currentSpreadPage += step;
+        renderBookSpread('next');
+      }
+    });
 
-        function updatePaginationUI() {
-            el.pageIndicator.textContent = `Hal ${state.currentPage} / ${state.totalPages}`;
-            const atStart = state.currentPage <= 1;
-            const atEnd = state.currentPage >= state.totalPages;
-            el.btnPrevPage.disabled = atStart;
-            el.btnNextPage.disabled = atEnd;
-            el.btnBookPrev.disabled = atStart;
-            el.btnBookNext.disabled = atEnd;
-            el.btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-        }
+    // Navigasi keyboard di mode buku asli
+    window.addEventListener('keydown', (e) => {
+      if (currentMode !== 'book' || !currentPdf) return;
+      if (e.key === 'ArrowRight') document.getElementById('nextSpreadBtn').click();
+      if (e.key === 'ArrowLeft') document.getElementById('prevSpreadBtn').click();
+    });
 
-        // Buka file PDF dari ./book/
-        async function openPdfBook(book) {
-            const folder = FOLDER_BUKU.endsWith('/') ? FOLDER_BUKU : FOLDER_BUKU + '/';
-            const url = folder + book.filename;
-
-            state.currentBookTitle = book.title;
-            el.readerTitle.textContent = book.title;
-            el.readerSubtitle.textContent = url;
-            document.title = `${book.title} — eBook Taya`;
-
-            showReader();
-            setLoading(true, `Memuat "${book.title}"...`);
-
-            try {
-                if (!window.pdfjsLib) throw new Error('PDF.js gagal dimuat.');
-                const pdf = await pdfjsLib.getDocument(url).promise;
-                state.docType = 'pdf';
-                state.pdfDoc = pdf;
-                state.demoPages = [];
-                state.totalPages = pdf.numPages;
-                state.currentPage = 1;
-                state.zoom = 1.0;
-
-                await renderCurrentMode();
-            } catch (err) {
-                console.warn('Tidak dapat memuat PDF:', url, err);
-                el.errorDetail.innerHTML = `File <code class="text-sky-400">${url}</code> tidak ditemukan atau belum diunggah ke folder <code class="text-sky-400">./book/</code>. Anda tetap dapat mencoba tampilan dan 3 mode baca dengan Buku Demo.`;
-                el.errorOverlay.classList.remove('hidden');
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        // Buku Demo Bawaan
-        function openDemoBook() {
-            state.docType = 'demo';
-            state.pdfDoc = null;
-            state.currentBookTitle = 'Panduan eBook Taya (Demo)';
-            state.currentPage = 1;
-            state.zoom = 1.0;
-            state.demoPages = [
-                `
-                <div class="h-full flex flex-col items-center justify-center text-center p-4">
-                    <div class="text-[11px] uppercase tracking-[0.28em] text-sky-600 font-semibold mb-4">Edisi Demo</div>
-                    <h2 class="font-book text-3xl sm:text-4xl font-bold text-slate-900 mb-4 leading-tight">Selamat Datang di eBook Taya</h2>
-                    <div class="w-16 h-1 bg-sky-500 rounded-full mb-6"></div>
-                    <p class="font-book italic text-slate-600 max-w-xs text-sm sm:text-base">
-                        "Ruang baca pribadi bernuansa tenang, siap menemani setiap halaman favoritmu."
-                    </p>
-                </div>`,
-                `
-                <div class="h-full flex flex-col justify-between font-book text-slate-800">
-                    <div>
-                        <div class="text-[10px] uppercase tracking-widest text-slate-400 mb-5 pb-2 border-b border-slate-200">Halaman 2 • Struktur Folder</div>
-                        <h3 class="text-xl sm:text-2xl font-bold text-slate-900 mb-4">Cara Menambahkan Buku</h3>
-                        <p class="mb-4 leading-relaxed text-sm sm:text-base">Cukup letakkan file PDF Anda di dalam folder <strong>./book/</strong> di sebelah file <strong>index.html</strong>.</p>
-                        <pre class="bg-slate-900 text-sky-300 text-xs p-4 rounded-xl overflow-x-auto font-mono leading-relaxed">ebooktaya/
-├── book/
-│   ├── buku1.pdf
-│   └── contoh-catatan.pdf
-└── index.html</pre>
-                    </div>
-                    <div class="text-center text-xs text-slate-400 pt-4 border-t border-slate-200">2</div>
-                </div>`,
-                `
-                <div class="h-full flex flex-col justify-between font-book text-slate-800">
-                    <div>
-                        <div class="text-[10px] uppercase tracking-widest text-slate-400 mb-5 pb-2 border-b border-slate-200">Halaman 3 • Tiga Mode Baca</div>
-                        <h3 class="text-xl sm:text-2xl font-bold text-slate-900 mb-4">Pilih Mode Favoritmu</h3>
-                        <p class="mb-3 leading-relaxed text-sm sm:text-base"><strong>1. Scroll Biasa:</strong> Semua halaman ditumpuk vertikal dengan jarak nyaman.</p>
-                        <p class="mb-3 leading-relaxed text-sm sm:text-base"><strong>2. Snap Slide:</strong> Saat di-scroll sedikit, otomatis loncat dan pas mengunci di slide halaman berikutnya.</p>
-                        <p class="mb-3 leading-relaxed text-sm sm:text-base"><strong>3. Buku Asli:</strong> Tampilan 2 halaman terbuka dengan efek bayangan lipatan tengah dan animasi balik halaman 3D.</p>
-                    </div>
-                    <div class="text-center text-xs text-slate-400 pt-4 border-t border-slate-200">3</div>
-                </div>`,
-                `
-                <div class="h-full flex flex-col justify-between font-book text-slate-800">
-                    <div>
-                        <div class="text-[10px] uppercase tracking-widest text-slate-400 mb-5 pb-2 border-b border-slate-200">Halaman 4 • Judul Otomatis</div>
-                        <h3 class="text-xl sm:text-2xl font-bold text-slate-900 mb-4">Rapi Tanpa Input Manual</h3>
-                        <p class="mb-4 leading-relaxed text-sm sm:text-base">Setiap nama file PDF otomatis dibersihkan menjadi judul yang enak dibaca. Ekstensi <em>.pdf</em> dihapus, tanda strip atau garis bawah diubah menjadi spasi, angka dipisahkan, dan diubah menjadi <em>Title Case</em>.</p>
-                        <p class="leading-relaxed text-sm sm:text-base">Contoh: <strong>buku1.pdf</strong> otomatis tampil sebagai <strong>Buku 1</strong>.</p>
-                    </div>
-                    <div class="text-center text-xs text-slate-400 pt-4 border-t border-slate-200">4</div>
-                </div>`,
-                `
-                <div class="h-full flex flex-col items-center justify-center text-center font-book p-4 text-slate-800">
-                    <h3 class="text-2xl font-bold text-slate-900 mb-3">Siap Membaca!</h3>
-                    <p class="text-slate-600 max-w-xs text-sm sm:text-base leading-relaxed">
-                        Silakan coba klik tombol <strong>Scroll Biasa</strong>, <strong>Snap Slide</strong>, dan <strong>Buku Asli</strong> di toolbar atas.
-                    </p>
-                    <div class="text-xs text-slate-400 mt-10">Halaman 5 / 5</div>
-                </div>`
-            ];
-            state.totalPages = state.demoPages.length;
-
-            el.readerTitle.textContent = state.currentBookTitle;
-            el.readerSubtitle.textContent = 'Mode Pratinjau • 5 Halaman';
-            document.title = `${state.currentBookTitle} — eBook Taya`;
-
-            showReader();
-            renderCurrentMode();
-        }
-
-        // Render sesuai mode aktif
-        async function renderCurrentMode() {
-            if (state.observer) {
-                state.observer.disconnect();
-                state.observer = null;
-            }
-            updateModeButtons();
-            updatePaginationUI();
-
-            if (state.mode === 'scroll' || state.mode === 'snap') {
-                el.bookView.classList.add('hidden');
-                el.scrollView.classList.remove('hidden');
-                el.scrollView.classList.toggle('snap-container', state.mode === 'snap');
-                await renderScrollPages();
-                scrollToPage(state.currentPage, false);
-            } else {
-                el.scrollView.classList.add('hidden');
-                el.bookView.classList.remove('hidden');
-                await renderBookSpread();
-            }
-        }
-
-        async function renderScrollPages() {
-            el.scrollView.innerHTML = '';
-            const isSnap = state.mode === 'snap';
-            const baseWidth = Math.min(760, window.innerWidth - 28) * state.zoom;
-
-            for (let i = 1; i <= state.totalPages; i++) {
-                const pageWrap = document.createElement('div');
-                pageWrap.dataset.page = i;
-                pageWrap.className = `bg-white text-slate-900 rounded-2xl shadow-2xl overflow-hidden relative shrink-0 ${isSnap ? 'snap-item' : ''}`;
-                pageWrap.style.width = `${baseWidth}px`;
-                pageWrap.style.maxWidth = '100%';
-
-                if (isSnap) {
-                    pageWrap.style.minHeight = 'calc(100vh - 140px)';
-                    pageWrap.style.display = 'flex';
-                    pageWrap.style.flexDirection = 'column';
-                }
-
-                if (state.docType === 'demo') {
-                    pageWrap.classList.add('p-7', 'sm:p-12');
-                    if (!isSnap) pageWrap.style.minHeight = `${Math.round(baseWidth * 1.28)}px`;
-                    pageWrap.innerHTML = state.demoPages[i - 1];
-                } else {
-                    const canvas = document.createElement('canvas');
-                    canvas.className = 'block w-full h-auto';
-                    pageWrap.appendChild(canvas);
-                    renderPdfPage(i, canvas, Math.max(1.3, state.zoom * 1.55));
-                }
-
-                el.scrollView.appendChild(pageWrap);
-            }
-
-            state.observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        const p = parseInt(entry.target.dataset.page, 10);
-                        if (p && p !== state.currentPage) {
-                            state.currentPage = p;
-                            updatePaginationUI();
-                        }
-                    }
-                });
-            }, { root: el.scrollView, threshold: 0.55 });
-
-            el.scrollView.querySelectorAll('[data-page]').forEach(node => state.observer.observe(node));
-        }
-
-        async function renderPdfPage(pageNum, canvas, scale = 1.5) {
-            if (!state.pdfDoc) return;
-            try {
-                const page = await state.pdfDoc.getPage(pageNum);
-                const viewport = page.getViewport({ scale });
-                const ctx = canvas.getContext('2d');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
-                await page.render({ canvasContext: ctx, viewport }).promise;
-            } catch (e) {
-                console.error('Gagal render halaman PDF:', e);
-            }
-        }
-
-        function isMobileScreen() {
-            return window.innerWidth < 768;
-        }
-
-        async function buildBookSheet(pageNum, sideClass) {
-            const sheet = document.createElement('div');
-            sheet.className = `book-sheet ${sideClass}`;
-
-            if (pageNum < 1 || pageNum > state.totalPages) {
-                sheet.innerHTML = `<div class="h-full w-full flex items-center justify-center text-slate-300 text-xs">—</div>`;
-                return sheet;
-            }
-
-            if (state.docType === 'demo') {
-                sheet.classList.add('p-6', 'sm:p-9', 'overflow-y-auto');
-                sheet.innerHTML = state.demoPages[pageNum - 1];
-            } else {
-                sheet.classList.add('flex', 'items-center', 'justify-center', 'bg-white');
-                const canvas = document.createElement('canvas');
-                canvas.className = 'max-w-full max-h-full object-contain';
-                sheet.appendChild(canvas);
-                await renderPdfPage(pageNum, canvas, 1.55);
-            }
-            return sheet;
-        }
-
-        async function renderBookSpread() {
-            el.bookSpread.innerHTML = '';
-            const mobile = isMobileScreen();
-            const availH = Math.max(360, window.innerHeight - 155);
-            const availW = window.innerWidth - (mobile ? 40 : 140);
-
-            if (mobile) {
-                const w = Math.min(availW, availH * 0.72) * state.zoom;
-                const finalW = Math.min(window.innerWidth - 32, w);
-                el.bookSpread.style.width = `${finalW}px`;
-                el.bookSpread.style.height = `${Math.min(availH, finalW * 1.38)}px`;
-                const sheet = await buildBookSheet(state.currentPage, '');
-                el.bookSpread.appendChild(sheet);
-            } else {
-                let leftPage = state.currentPage;
-                if (leftPage % 2 === 0) leftPage = Math.max(1, leftPage - 1);
-                const rightPage = leftPage + 1;
-
-                const singleW = Math.min(availW / 2, availH * 0.74) * state.zoom;
-                const finalSingleW = Math.min(availW / 2, singleW);
-                const finalH = Math.min(availH, finalSingleW * 1.36);
-
-                el.bookSpread.style.width = `${finalSingleW * 2}px`;
-                el.bookSpread.style.height = `${finalH}px`;
-
-                const leftEl = await buildBookSheet(leftPage, 'spine-left border-r border-slate-300/70');
-                const rightEl = await buildBookSheet(rightPage, 'spine-right');
-                el.bookSpread.appendChild(leftEl);
-                el.bookSpread.appendChild(rightEl);
-            }
-            updatePaginationUI();
-        }
-
-        async function flipBook(direction) {
-            if (state.isFlipping) return;
-            const mobile = isMobileScreen();
-            const step = mobile ? 1 : 2;
-
-            if (direction === 'next' && state.currentPage >= state.totalPages) return;
-            if (direction === 'prev' && state.currentPage <= 1) return;
-
-            state.isFlipping = true;
-            const target = Math.max(1, Math.min(state.totalPages, state.currentPage + (direction === 'next' ? step : -step)));
-
-            if (!mobile) {
-                const overlay = document.createElement('div');
-                overlay.className = direction === 'next' ? 'flip-overlay-next' : 'flip-overlay-prev';
-                el.bookSpread.appendChild(overlay);
-                setTimeout(async () => {
-                    state.currentPage = target;
-                    await renderBookSpread();
-                    state.isFlipping = false;
-                }, 400);
-            } else {
-                el.bookSpread.classList.remove('flip-mobile-next', 'flip-mobile-prev');
-                void el.bookSpread.offsetWidth;
-                el.bookSpread.classList.add(direction === 'next' ? 'flip-mobile-next' : 'flip-mobile-prev');
-                state.currentPage = target;
-                await renderBookSpread();
-                setTimeout(() => { state.isFlipping = false; }, 350);
-            }
-        }
-
-        function scrollToPage(pageNum, smooth = true) {
-            const target = el.scrollView.querySelector(`[data-page="${pageNum}"]`);
-            if (target) {
-                target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'center' });
-            }
-        }
-
-        function goToPage(pageNum) {
-            const clamped = Math.max(1, Math.min(state.totalPages, pageNum));
-            state.currentPage = clamped;
-            updatePaginationUI();
-            if (state.mode === 'book') renderBookSpread();
-            else scrollToPage(clamped, true);
-        }
-
-        // =========================
-        // EVENT LISTENERS
-        // =========================
-        document.getElementById('btnBackLibrary').addEventListener('click', showLibrary);
-        document.getElementById('btnErrorBack').addEventListener('click', showLibrary);
-        document.getElementById('btnErrorDemo').addEventListener('click', openDemoBook);
-        document.getElementById('btnOpenDemoFromLibrary').addEventListener('click', openDemoBook);
-
-        el.searchInput.addEventListener('input', (e) => renderLibrary(e.target.value));
-
-        document.querySelectorAll('.mode-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                if (btn.dataset.mode === state.mode) return;
-                state.mode = btn.dataset.mode;
-                renderCurrentMode();
-            });
-        });
-
-        el.btnPrevPage.addEventListener('click', () => {
-            if (state.mode === 'book') flipBook('prev');
-            else goToPage(state.currentPage - 1);
-        });
-        el.btnNextPage.addEventListener('click', () => {
-            if (state.mode === 'book') flipBook('next');
-            else goToPage(state.currentPage + 1);
-        });
-        el.btnBookPrev.addEventListener('click', () => flipBook('prev'));
-        el.btnBookNext.addEventListener('click', () => flipBook('next'));
-
-        // Klik sisi kiri/kanan pada area buku untuk balik halaman
-        el.bookSpread.addEventListener('click', (e) => {
-            if (state.mode !== 'book') return;
-            const rect = el.bookSpread.getBoundingClientRect();
-            const clickX = e.clientX - rect.left;
-            if (clickX > rect.width * 0.6) flipBook('next');
-            else if (clickX < rect.width * 0.4) flipBook('prev');
-        });
-
-        // Kontrol Zoom
-        document.getElementById('btnZoomIn').addEventListener('click', () => {
-            state.zoom = Math.min(1.8, +(state.zoom + 0.1).toFixed(1));
-            renderCurrentMode();
-        });
-        document.getElementById('btnZoomOut').addEventListener('click', () => {
-            state.zoom = Math.max(0.6, +(state.zoom - 0.1).toFixed(1));
-            renderCurrentMode();
-        });
-        document.getElementById('btnZoomReset').addEventListener('click', () => {
-            state.zoom = 1.0;
-            renderCurrentMode();
-        });
-
-        // Navigasi Keyboard
-        document.addEventListener('keydown', (e) => {
-            if (el.readerView.classList.contains('hidden')) return;
-            if (e.key === 'ArrowRight') {
-                if (state.mode === 'book') flipBook('next');
-                else goToPage(state.currentPage + 1);
-            } else if (e.key === 'ArrowLeft') {
-                if (state.mode === 'book') flipBook('prev');
-                else goToPage(state.currentPage - 1);
-            } else if (e.key === 'ArrowDown' && state.mode === 'snap') {
-                e.preventDefault();
-                goToPage(state.currentPage + 1);
-            } else if (e.key === 'ArrowUp' && state.mode === 'snap') {
-                e.preventDefault();
-                goToPage(state.currentPage - 1);
-            }
-        });
-
-        // Swipe di Mobile untuk Mode Buku Asli
-        let touchStartX = 0;
-        el.bookView.addEventListener('touchstart', (e) => {
-            touchStartX = e.changedTouches[0].screenX;
-        }, { passive: true });
-        el.bookView.addEventListener('touchend', (e) => {
-            const diff = touchStartX - e.changedTouches[0].screenX;
-            if (Math.abs(diff) > 45) {
-                if (diff > 0) flipBook('next');
-                else flipBook('prev');
-            }
-        }, { passive: true });
-
-        // Resize Window
-        let resizeTimer;
-        window.addEventListener('resize', () => {
-            if (el.readerView.classList.contains('hidden')) return;
-            clearTimeout(resizeTimer);
-            resizeTimer = setTimeout(() => {
-                if (state.mode === 'book') renderBookSpread();
-            }, 180);
-        });
-
-        // Inisialisasi
-        (async function init() {
-            const files = await discoverBooks();
-            state.books = files.map((filename, i) => ({
-                filename,
-                title: formatBookTitle(filename),
-                colorIndex: i
-            }));
-            renderLibrary();
-        })();
-    </script>
+    renderRakBuku();
+  </script>
 </body>
 </html>
