@@ -38,13 +38,12 @@
       border-color: rgba(129, 140, 248, 0.45);
     }
 
-    /* Satu-satunya container reader */
     #viewerMount {
       width: 100%;
       height: calc(100vh - 68px);
       position: relative;
       overflow: hidden;
-      background: #07080c;
+      background: #474a4f;
     }
 
     /* MODE 1: Scroll Biasa */
@@ -54,6 +53,7 @@
       overflow-y: auto;
       overflow-x: hidden;
       padding: 24px 16px 80px;
+      background: #0b0d13;
     }
     .scroll-item {
       width: min(900px, 100%);
@@ -82,6 +82,7 @@
       overflow-x: hidden;
       scroll-snap-type: y mandatory;
       scroll-behavior: smooth;
+      background: #0b0d13;
     }
     .snap-item {
       width: 100%;
@@ -101,57 +102,174 @@
       background: #fff;
     }
 
-    /* MODE 3: Buku Asli 3D */
+    /* MODE 3: Buku Asli (FlipHTML5-like Curl) */
     .mode-book {
       width: 100%;
       height: 100%;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      padding: 16px;
-      perspective: 1800px;
-      overflow: hidden;
+      justify-content: space-between;
+      background: radial-gradient(circle at center, #5b5f66 0%, #3b3e43 100%);
+      user-select: none;
     }
-    .book-spread {
-      display: flex;
-      background: #11131a;
-      border-radius: 10px;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
-      overflow: hidden;
-    }
-    .book-page {
+    .flip-stage-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 20px 64px;
+      overflow: hidden;
+    }
+    .flip-book {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+      border-radius: 3px;
+      overflow: visible;
+      transform-origin: center center;
+      transition: transform 0.2s ease;
+    }
+    .flip-sheet {
+      position: relative;
       background: #fff;
       overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .book-page.left {
-      border-right: 1px solid rgba(0, 0, 0, 0.14);
-      box-shadow: inset -18px 0 28px -18px rgba(0, 0, 0, 0.35);
+    .flip-sheet.left {
+      border-radius: 3px 0 0 3px;
+      box-shadow: inset -22px 0 32px -22px rgba(0, 0, 0, 0.42);
     }
-    .book-page.right {
-      box-shadow: inset 18px 0 28px -18px rgba(0, 0, 0, 0.35);
+    .flip-sheet.right {
+      border-radius: 0 3px 3px 0;
+      box-shadow: inset 22px 0 32px -22px rgba(0, 0, 0, 0.42);
     }
-    .book-page canvas {
+    .flip-sheet.cover {
+      border-radius: 3px;
+      box-shadow: inset -10px 0 18px -12px rgba(0, 0, 0, 0.35);
+    }
+    .flip-sheet canvas {
       display: block;
+      width: 100%;
+      height: 100%;
       background: #fff;
     }
-    .book-flip-next {
-      animation: flipNext 0.38s cubic-bezier(0.22, 0.61, 0.36, 1);
+
+    /* Overlay lipatan kertas saat animasi flip */
+    .curl-overlay {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 52%;
+      pointer-events: none;
+      z-index: 20;
+      transform-style: preserve-3d;
     }
-    .book-flip-prev {
-      animation: flipPrev 0.38s cubic-bezier(0.22, 0.61, 0.36, 1);
+    .curl-overlay.next {
+      right: 0;
+      transform-origin: left center;
+      animation: curlNext 0.58s cubic-bezier(0.22, 0.72, 0.24, 1) forwards;
     }
-    @keyframes flipNext {
-      0% { transform: rotateY(12deg) scale(0.985); opacity: 0.75; }
-      100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+    .curl-overlay.prev {
+      left: 0;
+      transform-origin: right center;
+      animation: curlPrev 0.58s cubic-bezier(0.22, 0.72, 0.24, 1) forwards;
     }
-    @keyframes flipPrev {
-      0% { transform: rotateY(-12deg) scale(0.985); opacity: 0.75; }
-      100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+    .curl-page {
+      width: 100%;
+      height: 100%;
+      background: #fff;
+      overflow: hidden;
+      position: relative;
+      box-shadow: -14px 0 28px rgba(0, 0, 0, 0.45);
+    }
+    .curl-page::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 0.36) 0%,
+        rgba(255, 255, 255, 0.38) 18%,
+        rgba(0, 0, 0, 0.06) 45%,
+        rgba(0, 0, 0, 0.28) 100%
+      );
+    }
+    @keyframes curlNext {
+      0% {
+        transform: perspective(1400px) rotateY(0deg) skewY(0deg);
+        opacity: 0.98;
+      }
+      55% {
+        transform: perspective(1400px) rotateY(-68deg) skewY(-3deg);
+        opacity: 1;
+      }
+      100% {
+        transform: perspective(1400px) rotateY(-135deg) skewY(-5deg);
+        opacity: 0;
+      }
+    }
+    @keyframes curlPrev {
+      0% {
+        transform: perspective(1400px) rotateY(0deg) skewY(0deg);
+        opacity: 0.98;
+      }
+      55% {
+        transform: perspective(1400px) rotateY(68deg) skewY(3deg);
+        opacity: 1;
+      }
+      100% {
+        transform: perspective(1400px) rotateY(135deg) skewY(5deg);
+        opacity: 0;
+      }
+    }
+
+    .nav-arrow {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 30;
+      width: 44px;
+      height: 64px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease, opacity 0.2s ease;
+    }
+    .nav-arrow:hover:not(:disabled) {
+      background: rgba(0, 0, 0, 0.6);
+    }
+    .nav-arrow:disabled {
+      opacity: 0.2;
+      cursor: default;
+    }
+    .nav-arrow.left { left: 14px; }
+    .nav-arrow.right { right: 14px; }
+
+    .flip-bottom-bar {
+      height: 52px;
+      background: rgba(24, 26, 30, 0.92);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .page-slider {
+      flex: 1;
+      max-width: 460px;
+      accent-color: #818cf8;
+      cursor: pointer;
     }
 
     .placeholder-text {
@@ -235,10 +353,12 @@
     let currentPdf = null;
     let totalPages = 0;
     let currentMode = 'scroll';
-    let currentSpreadPage = 1;
+    let currentPage = 1;
+    let bookZoom = 1;
     let renderSession = 0;
     let lazyObserver = null;
     let pageObserver = null;
+    const canvasCache = new Map(); // key: `${pageNum}_${scaleBucket}` -> HTMLCanvasElement
 
     function formatJudul(filename) {
       return filename
@@ -303,7 +423,7 @@
     function showLoading() {
       const mount = document.getElementById('viewerMount');
       mount.innerHTML = `
-        <div class="w-full h-full flex items-center justify-center">
+        <div class="w-full h-full flex items-center justify-center bg-[#07080c]">
           <div class="text-center">
             <div class="w-10 h-10 border-4 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p class="text-sm text-slate-300">Membuka halaman buku...</p>
@@ -312,32 +432,37 @@
       `;
     }
 
+    async function renderPageCanvas(pageNum, targetW, targetH, session) {
+      if (!currentPdf || session !== renderSession) return null;
+      const page = await currentPdf.getPage(pageNum);
+      if (session !== renderSession) return null;
+
+      const baseVp = page.getViewport({ scale: 1 });
+      const scaleW = targetW / baseVp.width;
+      const scaleH = targetH ? targetH / baseVp.height : scaleW;
+      const cssScale = Math.min(scaleW, scaleH);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const viewport = page.getViewport({ scale: cssScale * dpr });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      canvas.style.width = `${Math.round(baseVp.width * cssScale)}px`;
+      canvas.style.height = `${Math.round(baseVp.height * cssScale)}px`;
+
+      const ctx = canvas.getContext('2d', { alpha: false });
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return session === renderSession ? canvas : null;
+    }
+
     async function renderPageInto(el, pageNum, maxW, maxH, session) {
       if (!currentPdf || session !== renderSession) return;
       if (el.dataset.done === '1' || el.dataset.busy === '1') return;
       el.dataset.busy = '1';
 
       try {
-        const page = await currentPdf.getPage(pageNum);
-        if (session !== renderSession) return;
-
-        const baseVp = page.getViewport({ scale: 1 });
-        const scaleW = maxW / baseVp.width;
-        const scaleH = maxH ? maxH / baseVp.height : scaleW;
-        const cssScale = Math.min(scaleW, scaleH);
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        const viewport = page.getViewport({ scale: cssScale * dpr });
-
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(viewport.width);
-        canvas.height = Math.round(viewport.height);
-        canvas.style.width = `${Math.round(baseVp.width * cssScale)}px`;
-        canvas.style.height = `${Math.round(baseVp.height * cssScale)}px`;
-
-        const ctx = canvas.getContext('2d', { alpha: false });
-        await page.render({ canvasContext: ctx, viewport }).promise;
-
-        if (session !== renderSession) return;
+        const canvas = await renderPageCanvas(pageNum, maxW, maxH, session);
+        if (!canvas || session !== renderSession) return;
         el.innerHTML = '';
         el.appendChild(canvas);
         el.dataset.done = '1';
@@ -353,6 +478,8 @@
     async function bukaBuku(url, title) {
       renderSession++;
       cleanupObservers();
+      canvasCache.clear();
+      bookZoom = 1;
 
       document.documentElement.classList.add('reader-open');
       document.getElementById('libraryScreen').classList.add('hidden');
@@ -367,7 +494,7 @@
           disableStream: false,
         }).promise;
         totalPages = currentPdf.numPages;
-        currentSpreadPage = 1;
+        currentPage = 1;
         await setMode(currentMode);
       } catch (err) {
         alert('Gagal membuka PDF. Pastikan file ada di folder book/ dan dapat diakses.');
@@ -378,6 +505,7 @@
     function kembaliKeRak() {
       renderSession++;
       cleanupObservers();
+      canvasCache.clear();
       document.documentElement.classList.remove('reader-open');
       document.getElementById('readerScreen').classList.add('hidden');
       document.getElementById('libraryScreen').classList.remove('hidden');
@@ -425,8 +553,9 @@
         (entries) => {
           entries.forEach((e) => {
             if (e.isIntersecting) {
-              document.getElementById('pageIndicator').textContent =
-                `Halaman ${e.target.dataset.page} / ${totalPages}`;
+              const p = Number(e.target.dataset.page);
+              currentPage = p;
+              document.getElementById('pageIndicator').textContent = `Halaman ${p} / ${totalPages}`;
             }
           });
         },
@@ -479,8 +608,9 @@
         (entries) => {
           entries.forEach((e) => {
             if (e.isIntersecting) {
-              document.getElementById('pageIndicator').textContent =
-                `Halaman ${e.target.dataset.page} / ${totalPages}`;
+              const p = Number(e.target.dataset.page);
+              currentPage = p;
+              document.getElementById('pageIndicator').textContent = `Halaman ${p} / ${totalPages}`;
             }
           });
         },
@@ -496,77 +626,145 @@
       if (items[1]) renderPageInto(items[1], 2, maxW, maxH, session);
     }
 
-    async function mountBookMode(session, direction = '') {
+    function getSpreadPages(page) {
+      const isMobile = window.innerWidth < 768;
+      if (isMobile || page <= 1) return { left: null, right: Math.max(1, Math.min(totalPages, page)) };
+      if (page % 2 === 1) page = page - 1;
+      const left = page;
+      const right = page + 1 <= totalPages ? page + 1 : null;
+      return { left, right };
+    }
+
+    async function mountBookMode(session, curlDir = '') {
       const mount = document.getElementById('viewerMount');
+      const { left, right } = getSpreadPages(currentPage);
+      const isSingleCover = !left && right === 1;
+
       mount.innerHTML = `
         <div class="mode-book">
-          <div id="bookSpread" class="book-spread ${direction === 'next' ? 'book-flip-next' : direction === 'prev' ? 'book-flip-prev' : ''}">
-            <div id="leftPage" class="book-page left" style="display:none"></div>
-            <div id="rightPage" class="book-page right"></div>
+          <div class="flip-stage-wrap" id="flipStageWrap">
+            <button id="flipPrevBtn" class="nav-arrow left" aria-label="Halaman sebelumnya">‹</button>
+            <div id="flipBook" class="flip-book" style="transform: scale(${bookZoom})">
+              ${left ? `<div id="flipLeft" class="flip-sheet left"></div>` : ''}
+              ${right ? `<div id="flipRight" class="flip-sheet ${isSingleCover ? 'cover' : 'right'}"></div>` : ''}
+            </div>
+            <button id="flipNextBtn" class="nav-arrow right" aria-label="Halaman berikutnya">›</button>
           </div>
-          <div class="flex items-center gap-3">
-            <button id="prevSpreadBtn" class="glass px-4 py-2 rounded-xl text-sm font-medium hover:bg-white/10 transition disabled:opacity-30">
-              ← Sebelumnya
-            </button>
-            <span id="bookPageText" class="text-xs text-slate-400 min-w-[110px] text-center"></span>
-            <button id="nextSpreadBtn" class="glass px-4 py-2 rounded-xl text-sm font-medium hover:bg-white/10 transition disabled:opacity-30">
-              Selanjutnya →
-            </button>
+          <div class="flip-bottom-bar">
+            <div class="flex items-center gap-2 text-xs text-slate-300">
+              <button id="zoomOutBtn" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20">−</button>
+              <span id="zoomLabel">${Math.round(bookZoom * 100)}%</span>
+              <button id="zoomInBtn" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20">+</button>
+            </div>
+            <div class="flex items-center gap-3 flex-1 justify-center">
+              <span id="sliderLabel" class="text-xs text-slate-300 min-w-[64px] text-right">${currentPage} / ${totalPages}</span>
+              <input id="pageSlider" type="range" min="1" max="${totalPages}" value="${currentPage}" class="page-slider" />
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="barPrevBtn" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs">Prev</button>
+              <button id="barNextBtn" class="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs">Next</button>
+            </div>
           </div>
         </div>
       `;
 
-      const leftEl = document.getElementById('leftPage');
-      const rightEl = document.getElementById('rightPage');
-      const isSingle = window.innerWidth < 768 || currentSpreadPage === 1;
-      const maxH = Math.max(260, window.innerHeight - 175);
-      const maxW = isSingle
-        ? Math.max(260, window.innerWidth - 40)
-        : Math.max(220, Math.floor((window.innerWidth - 64) / 2));
+      const maxH = Math.max(280, window.innerHeight - 68 - 52 - 48);
+      const maxW = isSingleCover
+        ? Math.min(540, window.innerWidth - 140)
+        : Math.min(520, Math.floor((window.innerWidth - 160) / 2));
 
-      if (isSingle) {
-        leftEl.style.display = 'none';
-        await renderPageInto(rightEl, currentSpreadPage, maxW, maxH, session);
-        const text = `Hal ${currentSpreadPage} / ${totalPages}`;
-        document.getElementById('pageIndicator').textContent = text;
-        document.getElementById('bookPageText').textContent = text;
-      } else {
-        leftEl.style.display = 'flex';
-        await renderPageInto(leftEl, currentSpreadPage, maxW, maxH, session);
-        if (currentSpreadPage + 1 <= totalPages) {
-          await renderPageInto(rightEl, currentSpreadPage + 1, maxW, maxH, session);
-          const text = `Hal ${currentSpreadPage}-${currentSpreadPage + 1} / ${totalPages}`;
-          document.getElementById('pageIndicator').textContent = text;
-          document.getElementById('bookPageText').textContent = text;
-        } else {
-          const text = `Hal ${currentSpreadPage} / ${totalPages}`;
-          document.getElementById('pageIndicator').textContent = text;
-          document.getElementById('bookPageText').textContent = text;
+      if (left) {
+        const leftEl = document.getElementById('flipLeft');
+        const cLeft = await renderPageCanvas(left, maxW, maxH, session);
+        if (cLeft && session === renderSession) {
+          leftEl.style.width = cLeft.style.width;
+          leftEl.style.height = cLeft.style.height;
+          leftEl.appendChild(cLeft);
         }
       }
 
-      const prevBtn = document.getElementById('prevSpreadBtn');
-      const nextBtn = document.getElementById('nextSpreadBtn');
-      prevBtn.disabled = currentSpreadPage <= 1;
-      const step = isSingle ? 1 : 2;
-      nextBtn.disabled = currentSpreadPage + step > totalPages;
+      if (right) {
+        const rightEl = document.getElementById('flipRight');
+        const cRight = await renderPageCanvas(right, maxW, maxH, session);
+        if (cRight && session === renderSession) {
+          rightEl.style.width = cRight.style.width;
+          rightEl.style.height = cRight.style.height;
+          rightEl.appendChild(cRight);
+        }
+      }
 
-      prevBtn.onclick = () => {
-        if (currentSpreadPage <= 1) return;
-        const singleMobile = window.innerWidth < 768;
-        currentSpreadPage = singleMobile
-          ? Math.max(1, currentSpreadPage - 1)
-          : Math.max(1, currentSpreadPage === 2 ? 1 : currentSpreadPage - 2);
+      // Efek curl kertas FlipHTML5 saat pindah halaman
+      const bookEl = document.getElementById('flipBook');
+      if (curlDir && bookEl) {
+        const curlPageNum = curlDir === 'next' ? right : left;
+        const sampleCanvas = (curlPageNum && await renderPageCanvas(curlPageNum, maxW, maxH, session));
+        if (sampleCanvas && session === renderSession) {
+          const overlay = document.createElement('div');
+          overlay.className = `curl-overlay ${curlDir}`;
+          overlay.style.height = bookEl.offsetHeight ? `${bookEl.offsetHeight}px` : '100%';
+          const pageDiv = document.createElement('div');
+          pageDiv.className = 'curl-page';
+          pageDiv.appendChild(sampleCanvas);
+          overlay.appendChild(pageDiv);
+          bookEl.appendChild(overlay);
+          setTimeout(() => overlay.remove(), 600);
+        }
+      }
+
+      const label = left && right
+        ? `Hal ${left}-${right} / ${totalPages}`
+        : `Hal ${right} / ${totalPages}`;
+      document.getElementById('pageIndicator').textContent = label;
+      document.getElementById('sliderLabel').textContent = `${currentPage} / ${totalPages}`;
+
+      const goNext = () => {
+        if (currentPage >= totalPages) return;
+        const isMobile = window.innerWidth < 768;
+        const step = isMobile || currentPage === 1 ? 1 : 2;
+        currentPage = Math.min(totalPages, currentPage + step);
+        renderSession++;
+        mountBookMode(renderSession, 'next');
+      };
+
+      const goPrev = () => {
+        if (currentPage <= 1) return;
+        const isMobile = window.innerWidth < 768;
+        currentPage = isMobile
+          ? Math.max(1, currentPage - 1)
+          : Math.max(1, currentPage <= 2 ? 1 : currentPage - 2);
         renderSession++;
         mountBookMode(renderSession, 'prev');
       };
 
-      nextBtn.onclick = () => {
-        if (currentSpreadPage + step <= totalPages) {
-          currentSpreadPage += step;
-          renderSession++;
-          mountBookMode(renderSession, 'next');
-        }
+      const prevBtn = document.getElementById('flipPrevBtn');
+      const nextBtn = document.getElementById('flipNextBtn');
+      prevBtn.disabled = currentPage <= 1;
+      nextBtn.disabled = currentPage >= totalPages;
+      prevBtn.onclick = goPrev;
+      nextBtn.onclick = goNext;
+      document.getElementById('barPrevBtn').onclick = goPrev;
+      document.getElementById('barNextBtn').onclick = goNext;
+
+      // Klik sisi kanan/kiri spread untuk membalik halaman
+      document.getElementById('flipRight')?.addEventListener('click', goNext);
+      document.getElementById('flipLeft')?.addEventListener('click', goPrev);
+
+      document.getElementById('pageSlider').addEventListener('change', (e) => {
+        currentPage = Number(e.target.value) || 1;
+        renderSession++;
+        mountBookMode(renderSession);
+      });
+
+      document.getElementById('zoomInBtn').onclick = () => {
+        bookZoom = Math.min(1.35, Number((bookZoom + 0.1).toFixed(2)));
+        document.getElementById('flipBook').style.transform = `scale(${bookZoom})`;
+        document.getElementById('zoomLabel').textContent = `${Math.round(bookZoom * 100)}%`;
+      };
+
+      document.getElementById('zoomOutBtn').onclick = () => {
+        bookZoom = Math.max(0.75, Number((bookZoom - 0.1).toFixed(2)));
+        document.getElementById('flipBook').style.transform = `scale(${bookZoom})`;
+        document.getElementById('zoomLabel').textContent = `${Math.round(bookZoom * 100)}%`;
       };
     }
 
@@ -599,8 +797,8 @@
 
     window.addEventListener('keydown', (e) => {
       if (currentMode !== 'book' || !currentPdf) return;
-      if (e.key === 'ArrowRight') document.getElementById('nextSpreadBtn')?.click();
-      if (e.key === 'ArrowLeft') document.getElementById('prevSpreadBtn')?.click();
+      if (e.key === 'ArrowRight') document.getElementById('flipNextBtn')?.click();
+      if (e.key === 'ArrowLeft') document.getElementById('flipPrevBtn')?.click();
     });
 
     renderRakBuku();
