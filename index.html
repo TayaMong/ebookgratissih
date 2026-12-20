@@ -11,12 +11,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; }
-    body {
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
       font-family: 'Inter', sans-serif;
       background: radial-gradient(circle at top, #181c28 0%, #0b0d13 55%, #07080c 100%);
       color: #f1f5f9;
-      min-height: 100vh;
-      margin: 0;
+    }
+    html.reader-open, html.reader-open body {
+      overflow: hidden !important;
+      height: 100vh !important;
     }
     .glass {
       background: rgba(255, 255, 255, 0.05);
@@ -33,27 +38,20 @@
       border-color: rgba(129, 140, 248, 0.45);
     }
 
-    /* Kunci tinggi reader supaya tidak muncul 2 scrollbar */
-    #readerScreen {
-      height: 100vh;
-      overflow: hidden;
-    }
+    /* Pastikan .hidden selalu menang */
+    .hidden { display: none !important; }
 
     /* Mode 1: Scroll Biasa */
-    #scrollView {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 24px;
-      padding: 24px 14px 72px;
-      overflow-y: auto;
+    .view-scroll {
+      height: calc(100vh - 68px);
       width: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 24px 16px 80px;
     }
     .scroll-page-wrap {
-      width: min(920px, 100%);
-      flex-shrink: 0;
+      width: min(900px, 100%);
+      margin: 0 auto 24px auto;
       border-radius: 12px;
       overflow: hidden;
       background: #141824;
@@ -65,22 +63,22 @@
     }
     .scroll-page-wrap canvas {
       display: block;
-      width: 100% !important;
-      height: auto !important;
+      max-width: 100%;
+      height: auto;
       background: #ffffff;
     }
 
-    /* Mode 2: Snap Slide */
-    #snapView {
-      flex: 1;
-      min-height: 0;
+    /* Mode 2: Snap Slide (1 halaman penuh per layar) */
+    .view-snap {
+      height: calc(100vh - 68px);
       width: 100%;
-      overflow-y: scroll;
+      overflow-y: auto;
+      overflow-x: hidden;
       scroll-snap-type: y mandatory;
       scroll-behavior: smooth;
     }
     .snap-slide {
-      height: 100%;
+      height: calc(100vh - 68px);
       width: 100%;
       scroll-snap-align: start;
       scroll-snap-stop: always;
@@ -93,28 +91,20 @@
     .snap-page-wrap {
       width: 100%;
       height: 100%;
-      max-width: 1080px;
-      border-radius: 12px;
-      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .snap-page-wrap canvas {
       display: block;
-      max-width: 100% !important;
-      max-height: 100% !important;
-      width: auto !important;
-      height: auto !important;
       border-radius: 10px;
       box-shadow: 0 16px 45px rgba(0, 0, 0, 0.65);
       background: #ffffff;
     }
 
     /* Mode 3: Buku Asli 3D */
-    #bookView {
-      flex: 1;
-      min-height: 0;
+    .view-book {
+      height: calc(100vh - 68px);
       width: 100%;
       display: flex;
       flex-direction: column;
@@ -130,7 +120,7 @@
       align-items: center;
       justify-content: center;
       max-width: 96vw;
-      max-height: calc(100vh - 156px);
+      max-height: calc(100vh - 160px);
       position: relative;
       transform-style: preserve-3d;
     }
@@ -159,10 +149,6 @@
     }
     .book-page canvas {
       display: block;
-      max-height: calc(100vh - 162px);
-      max-width: 46vw;
-      width: auto;
-      height: auto;
     }
     .book-flip-next {
       animation: flipNext 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
@@ -181,10 +167,9 @@
 
     .page-placeholder {
       color: #94a3b8;
-      font-size: 12px;
+      font-size: 13px;
       padding: 40px 24px;
       text-align: center;
-      width: 100%;
     }
   </style>
 </head>
@@ -240,7 +225,7 @@
     </div>
 
     <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="hidden flex-1 flex items-center justify-center">
+    <div id="loadingOverlay" class="hidden h-[calc(100vh-68px)] flex items-center justify-center">
       <div class="text-center">
         <div class="w-10 h-10 border-4 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
         <p class="text-sm text-slate-300">Membuka halaman buku...</p>
@@ -248,9 +233,9 @@
     </div>
 
     <!-- Mode Containers -->
-    <div id="scrollView" class="hidden"></div>
-    <div id="snapView" class="hidden"></div>
-    <div id="bookView" class="hidden">
+    <div id="scrollView" class="hidden view-scroll"></div>
+    <div id="snapView" class="hidden view-snap"></div>
+    <div id="bookView" class="hidden view-book">
       <div class="book-stage">
         <div id="bookSpread" class="book-spread">
           <div id="leftPage" class="book-page left hidden"></div>
@@ -291,7 +276,6 @@
     let renderSession = 0;
     let lazyObserver = null;
     let activeIndicatorObserver = null;
-    const pageRatios = new Map();
 
     function formatJudul(filename) {
       return filename
@@ -353,19 +337,10 @@
       if (activeIndicatorObserver) { activeIndicatorObserver.disconnect(); activeIndicatorObserver = null; }
     }
 
-    async function getPageRatio(pageNum) {
-      if (pageRatios.has(pageNum)) return pageRatios.get(pageNum);
-      const page = await currentPdf.getPage(pageNum);
-      const vp = page.getViewport({ scale: 1 });
-      const ratio = vp.width / vp.height;
-      pageRatios.set(pageNum, ratio);
-      return ratio;
-    }
-
-    async function renderIntoWrap(wrap, pageNum, targetCssWidth, session) {
+    // Render halaman dengan batas maxWidth & maxHeight agar selalu pas di layar
+    async function renderPageFit(wrap, pageNum, maxWidth, maxHeight, session) {
       if (!currentPdf || session !== renderSession) return;
-      if (wrap.dataset.rendered === '1') return;
-      if (wrap.dataset.rendering === '1') return;
+      if (wrap.dataset.rendered === '1' || wrap.dataset.rendering === '1') return;
       wrap.dataset.rendering = '1';
 
       try {
@@ -373,8 +348,11 @@
         if (session !== renderSession) return;
 
         const baseVp = page.getViewport({ scale: 1 });
+        const scaleW = maxWidth / baseVp.width;
+        const scaleH = maxHeight ? maxHeight / baseVp.height : scaleW;
+        const cssScale = Math.min(scaleW, scaleH);
+
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        const cssScale = targetCssWidth / baseVp.width;
         const viewport = page.getViewport({ scale: cssScale * dpr });
 
         const canvas = document.createElement('canvas');
@@ -392,7 +370,7 @@
         wrap.dataset.rendered = '1';
       } catch (err) {
         if (session === renderSession) {
-          wrap.innerHTML = `<div class="page-placeholder">Gagal render halaman ${pageNum}</div>`;
+          wrap.innerHTML = `<div class="page-placeholder">Gagal memuat halaman ${pageNum}</div>`;
         }
       } finally {
         wrap.dataset.rendering = '0';
@@ -402,9 +380,8 @@
     async function bukaBuku(url, title) {
       renderSession++;
       cleanupObservers();
-      pageRatios.clear();
 
-      document.body.style.overflow = 'hidden';
+      document.documentElement.classList.add('reader-open');
       document.getElementById('libraryScreen').classList.add('hidden');
       document.getElementById('readerScreen').classList.remove('hidden');
       document.getElementById('readerTitle').textContent = title;
@@ -412,15 +389,13 @@
       hideAllViews();
 
       try {
-        const loadingTask = pdfjsLib.getDocument({
+        currentPdf = await pdfjsLib.getDocument({
           url,
           disableAutoFetch: true,
           disableStream: false,
-        });
-        currentPdf = await loadingTask.promise;
+        }).promise;
         totalPages = currentPdf.numPages;
         currentSpreadPage = 1;
-        await getPageRatio(1);
 
         document.getElementById('loadingOverlay').classList.add('hidden');
         await setMode(currentMode);
@@ -434,7 +409,7 @@
     function kembaliKeRak() {
       renderSession++;
       cleanupObservers();
-      document.body.style.overflow = '';
+      document.documentElement.classList.remove('reader-open');
       document.getElementById('readerScreen').classList.add('hidden');
       document.getElementById('libraryScreen').classList.remove('hidden');
       document.getElementById('scrollView').innerHTML = '';
@@ -459,16 +434,16 @@
       const container = document.getElementById('scrollView');
       container.innerHTML = '';
       container.classList.remove('hidden');
-      document.getElementById('pageIndicator').textContent = `Total ${totalPages} halaman`;
+      document.getElementById('pageIndicator').textContent = `Halaman 1 / ${totalPages}`;
 
-      const wrapWidth = Math.min(920, (container.clientWidth - 28) || 820);
+      const maxWidth = Math.min(900, Math.max(300, window.innerWidth - 40));
       const wraps = [];
 
       for (let i = 1; i <= totalPages; i++) {
         const wrap = document.createElement('div');
         wrap.className = 'scroll-page-wrap';
         wrap.dataset.page = i;
-        wrap.style.minHeight = '320px';
+        wrap.style.minHeight = '280px';
         wrap.innerHTML = `<div class="page-placeholder">Halaman ${i}</div>`;
         container.appendChild(wrap);
         wraps.push(wrap);
@@ -479,12 +454,11 @@
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
               const wrap = entry.target;
-              const pageNum = Number(wrap.dataset.page);
-              renderIntoWrap(wrap, pageNum, wrapWidth, session);
+              renderPageFit(wrap, Number(wrap.dataset.page), maxWidth, null, session);
             }
           });
         },
-        { root: container, rootMargin: '500px 0px', threshold: 0.01 }
+        { root: container, rootMargin: '400px 0px', threshold: 0.01 }
       );
 
       activeIndicatorObserver = new IntersectionObserver(
@@ -496,7 +470,7 @@
             }
           });
         },
-        { root: container, threshold: 0.5 }
+        { root: container, threshold: 0.4 }
       );
 
       wraps.forEach((w) => {
@@ -504,8 +478,8 @@
         activeIndicatorObserver.observe(w);
       });
 
-      await renderIntoWrap(wraps[0], 1, wrapWidth, session);
-      if (wraps[1]) renderIntoWrap(wraps[1], 2, wrapWidth, session);
+      await renderPageFit(wraps[0], 1, maxWidth, null, session);
+      if (wraps[1]) renderPageFit(wraps[1], 2, maxWidth, null, session);
     }
 
     async function renderSnapMode() {
@@ -516,7 +490,8 @@
       container.classList.remove('hidden');
       document.getElementById('pageIndicator').textContent = `Halaman 1 / ${totalPages}`;
 
-      const targetW = Math.min(1000, (container.clientWidth - 48) || 900);
+      const maxWidth = Math.max(280, window.innerWidth - 48);
+      const maxHeight = Math.max(280, window.innerHeight - 68 - 40);
       const wraps = [];
 
       for (let i = 1; i <= totalPages; i++) {
@@ -539,8 +514,7 @@
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
               const wrap = entry.target;
-              const pageNum = Number(wrap.dataset.page);
-              renderIntoWrap(wrap, pageNum, targetW, session);
+              renderPageFit(wrap, Number(wrap.dataset.page), maxWidth, maxHeight, session);
             }
           });
         },
@@ -556,7 +530,7 @@
             }
           });
         },
-        { root: container, threshold: 0.6 }
+        { root: container, threshold: 0.55 }
       );
 
       wraps.forEach((w) => {
@@ -564,8 +538,8 @@
         activeIndicatorObserver.observe(w.parentElement);
       });
 
-      await renderIntoWrap(wraps[0], 1, targetW, session);
-      if (wraps[1]) renderIntoWrap(wraps[1], 2, targetW, session);
+      await renderPageFit(wraps[0], 1, maxWidth, maxHeight, session);
+      if (wraps[1]) renderPageFit(wraps[1], 2, maxWidth, maxHeight, session);
     }
 
     async function renderBookSpread(direction = '') {
@@ -587,10 +561,10 @@
         spreadEl.classList.add('book-flip-prev');
       }
 
-      const maxH = Math.max(300, window.innerHeight - 230);
-      const pageMaxW = isSingleMobile
-        ? Math.min(window.innerWidth * 0.9, maxH * 0.78)
-        : Math.min(window.innerWidth * 0.45, maxH * 0.78);
+      const maxH = Math.max(280, window.innerHeight - 175);
+      const maxW = isSingleMobile
+        ? Math.max(260, window.innerWidth - 40)
+        : Math.max(240, Math.floor((window.innerWidth - 64) / 2));
 
       const leftWrap = document.createElement('div');
       const rightWrap = document.createElement('div');
@@ -598,18 +572,18 @@
       if (isSingleMobile || currentSpreadPage === 1) {
         leftEl.classList.add('hidden');
         rightEl.appendChild(rightWrap);
-        await renderIntoWrap(rightWrap, currentSpreadPage, pageMaxW, session);
+        await renderPageFit(rightWrap, currentSpreadPage, maxW, maxH, session);
         const text = `Hal ${currentSpreadPage} / ${totalPages}`;
         document.getElementById('pageIndicator').textContent = text;
         document.getElementById('bookPageText').textContent = text;
       } else {
         leftEl.classList.remove('hidden');
         leftEl.appendChild(leftWrap);
-        await renderIntoWrap(leftWrap, currentSpreadPage, pageMaxW, session);
+        await renderPageFit(leftWrap, currentSpreadPage, maxW, maxH, session);
 
         if (currentSpreadPage + 1 <= totalPages) {
           rightEl.appendChild(rightWrap);
-          await renderIntoWrap(rightWrap, currentSpreadPage + 1, pageMaxW, session);
+          await renderPageFit(rightWrap, currentSpreadPage + 1, maxW, maxH, session);
           const text = `Hal ${currentSpreadPage}-${currentSpreadPage + 1} / ${totalPages}`;
           document.getElementById('pageIndicator').textContent = text;
           document.getElementById('bookPageText').textContent = text;
